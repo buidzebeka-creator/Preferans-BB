@@ -25,6 +25,26 @@ let currentView = activeGame ? 'game' : 'setup'; // 'setup' | 'game' | 'settleme
 let activeTab = 'sheet'; // 'sheet' | 'log' | 'rules'
 let showLiveBalance = false;
 let historyPreviewGame = null;
+let deferredInstallPrompt = null;
+
+// PWA Service Worker რეგისტრაცია (Offline მხარდაჭერა)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  renderHeader();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  showToast('Preferans-BB დაინსტალირდა!');
+  renderHeader();
+});
 
 // Setup ფორმის დროებითი მდგომარეობა
 let setupState = {
@@ -131,6 +151,12 @@ function renderHeader() {
     `<button class="btn btn-sm ${currentView === 'history' ? 'btn-gold' : 'btn-outline'}" id="navHistoryBtn">არქივი (${historyCount})</button>`
   );
 
+  if (deferredInstallPrompt) {
+    btns.push(
+      `<button class="btn btn-sm btn-gold" id="installPwaBtn" title="აპლიკაციის დაინსტალირება">📲 დაყენება</button>`
+    );
+  }
+
   const isDark = getTheme() === 'dark';
   btns.push(
     `<button class="btn btn-sm btn-outline theme-toggle-btn" id="themeToggleBtn" title="${
@@ -139,6 +165,14 @@ function renderHeader() {
   );
 
   headerActions.innerHTML = btns.join('');
+
+  document.getElementById('installPwaBtn')?.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    renderHeader();
+  });
 
   document.getElementById('navGameBtn')?.addEventListener('click', () => {
     historyPreviewGame = null;
